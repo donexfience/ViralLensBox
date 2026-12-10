@@ -86,6 +86,24 @@ export class MockChatProvider implements ChatProvider {
       });
     }
 
+    // Handle dynamic suggestions & follow-ups prompts
+    if (systemPrompt.includes('DYNAMIC_SUGGESTIONS_TASK')) {
+      return [
+        '[File 1] What are the main pricing tiers and monthly fees listed?',
+        '[File 1] What notice period or termination conditions apply?',
+        '[File 1] What data residency regions or security commitments are mentioned?',
+        '[File 1] Are there any notable exceptions or limits across sections?',
+      ].join('\n');
+    }
+
+    if (systemPrompt.includes('FOLLOWUP_SUGGESTIONS_TASK')) {
+      return [
+        'Are there any exceptions or conditions attached to this?',
+        'How does this compare to the other tiers or sections?',
+        'What notice or timeline requirements apply here?',
+      ].join('\n');
+    }
+
     // Handle conversational query condenser prompt
     if (systemPrompt.includes('QUERY_REWRITE_TASK')) {
       const match = lastUser.match(/Follow-up question:\s*(.+)$/is);

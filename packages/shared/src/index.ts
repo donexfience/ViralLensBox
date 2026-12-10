@@ -177,6 +177,12 @@ export interface SystemHealthDTO {
   envelopeEncryptionEnabled: boolean;
 }
 
+export interface DynamicSuggestionDTO {
+  question: string;
+  documentName?: string;
+  documentId?: string;
+}
+
 // ============================================================================
 // SSE Event Contracts
 // ============================================================================

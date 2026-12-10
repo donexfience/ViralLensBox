@@ -3,6 +3,7 @@ import type {
   ConversationDTO,
   DocumentDTO,
   DocumentVersionDTO,
+  DynamicSuggestionDTO,
   MessageDTO,
   SystemHealthDTO,
   UserDTO,
@@ -115,6 +116,17 @@ export const api = {
 
   getMessages: (conversationId: string) =>
     apiFetch<{ messages: MessageDTO[] }>(`/api/conversations/${conversationId}/messages`),
+
+  getDynamicSuggestions: (scopeDocumentIds: string[] = [], avoidQuestions: string[] = []) =>
+    apiFetch<{ suggestions: DynamicSuggestionDTO[] }>('/api/suggestions', {
+      method: 'POST',
+      body: JSON.stringify({ scopeDocumentIds, avoidQuestions }),
+    }),
+
+  getFollowUps: (conversationId: string) =>
+    apiFetch<{ followUps: string[] }>(`/api/conversations/${conversationId}/followups`, {
+      method: 'POST',
+    }),
 
   async streamMessage(
     conversationId: string,

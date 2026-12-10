@@ -72,7 +72,7 @@ export async function createApp(
 
   app.use('/api', createAuthRouter(database, config, documentService));
   app.use('/api', createDocumentsRouter(database, config, documentService));
-  app.use('/api', createChatRouter(database, config, chatService));
+  app.use('/api', createChatRouter(database, config, chatService, providers));
 
   // Unified error handler (including Multer upload size errors)
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

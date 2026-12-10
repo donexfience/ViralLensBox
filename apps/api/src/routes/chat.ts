@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   createConversationSchema,
   sendMessageSchema,
@@ -6,16 +7,48 @@ import {
 } from '@virallens/shared';
 import type { AppDatabase } from '../db/database.js';
 import type { AppConfig } from '../config/env.js';
+import type { AIProviders } from '../providers/index.js';
 import type { ChatService } from '../services/chatService.js';
 import { createAuthMiddleware } from '../middleware/auth.js';
+import {
+  generateDynamicWorkspaceSuggestions,
+  generateFollowUpSuggestions,
+} from '../ingestion/documentBrief.js';
+
+const suggestionsSchema = z.object({
+  scopeDocumentIds: z.array(z.string().uuid()).optional(),
+  avoidQuestions: z.array(z.string().max(200)).max(12).optional(),
+});
 
 export function createChatRouter(
   database: AppDatabase,
   config: AppConfig,
   chatService: ChatService,
+  providers: AIProviders,
 ): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(database, config);
+
+  router.post('/suggestions', requireAuth, async (req, res) => {
+    const parsed = suggestionsSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid suggestion parameters' });
+      return;
+    }
+
+    try {
+      const suggestions = await generateDynamicWorkspaceSuggestions({
+        database,
+        chatProvider: providers.chat,
+        userId: req.user!.id,
+        scopeDocumentIds: parsed.data.scopeDocumentIds,
+        avoidQuestions: parsed.data.avoidQuestions,
+      });
+      res.json({ suggestions });
+    } catch {
+      res.json({ suggestions: [] });
+    }
+  });
 
   router.use('/conversations', requireAuth);
 
@@ -73,6 +106,34 @@ export function createChatRouter(
       return;
     }
     res.json({ messages });
+  });
+
+  router.post('/conversations/:id/followups', async (req, res) => {
+    const messages = chatService.getConversationMessages(req.user!.id, String(req.params.id));
+    if (!messages) {
+      res.status(404).json({ error: 'Conversation not found' });
+      return;
+    }
+    const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+    if (!lastAssistant || !lastUser || lastAssistant.confidence === 'abstained') {
+      res.json({ followUps: [] });
+      return;
+    }
+
+    try {
+      const followUps = await generateFollowUpSuggestions({
+        chatProvider: providers.chat,
+        question: lastUser.content,
+        answer: lastAssistant.content,
+        sourceSnippets: lastAssistant.citations
+          .filter((c) => !c.sourceDeleted && c.excerpt)
+          .map((c) => `${c.documentName}: ${c.excerpt.slice(0, 220)}`),
+      });
+      res.json({ followUps });
+    } catch {
+      res.json({ followUps: [] });
+    }
   });
 
   router.post('/conversations/:id/messages', async (req, res) => {

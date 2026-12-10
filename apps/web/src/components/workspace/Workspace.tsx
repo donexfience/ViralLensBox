@@ -36,6 +36,7 @@ import type {
   CitationDTO,
   ConversationDTO,
   DocumentDTO,
+  DynamicSuggestionDTO,
   GroundingConfidence,
   MessageDTO,
   SystemHealthDTO,
@@ -70,6 +71,10 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
   const [sending, setSending] = useState(false);
   const [streamingContent, setStreamingContent] = useState<string>('');
   const [uploading, setUploading] = useState(false);
+
+  const [dynamicSuggestions, setDynamicSuggestions] = useState<DynamicSuggestionDTO[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [followUps, setFollowUps] = useState<string[]>([]);
 
   const [inspector, setInspector] = useState<InspectorMode>(null);
   const [showAccountModal, setShowAccountModal] = useState(false);
@@ -189,19 +194,58 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
     [documents],
   );
 
-  const starterQuestions = useMemo(() => {
-    const scopedDocs =
-      scopeDocIds.length > 0
-        ? activeDocuments.filter((d) => scopeDocIds.includes(d.id))
-        : activeDocuments;
-    const qs: Array<{ question: string; docName: string; docId: string }> = [];
-    for (const d of scopedDocs) {
-      for (const q of (d.activeVersion?.suggestedQuestions ?? []).slice(0, 2)) {
-        qs.push({ question: q, docName: d.displayName, docId: d.id });
+  const activeDocSignature = useMemo(
+    () =>
+      activeDocuments
+        .map((d) => `${d.id}:${d.activeVersion?.id ?? ''}`)
+        .sort()
+        .join('|'),
+    [activeDocuments],
+  );
+
+  const scopeSignature = useMemo(() => [...scopeDocIds].sort().join('|'), [scopeDocIds]);
+
+  const fetchDynamicSuggestions = useCallback(
+    async (avoid: string[] = []) => {
+      if (activeDocuments.length === 0) {
+        setDynamicSuggestions([]);
+        return;
       }
+      setLoadingSuggestions(true);
+      try {
+        const res = await api.getDynamicSuggestions(scopeDocIds, avoid);
+        setDynamicSuggestions(res.suggestions);
+      } catch {
+        // ignore transient error
+      } finally {
+        setLoadingSuggestions(false);
+      }
+    },
+    [activeDocuments.length, scopeDocIds],
+  );
+
+  // Dynamically regenerate suggestions whenever active files or file focus changes
+  useEffect(() => {
+    if (activeDocuments.length === 0) {
+      setDynamicSuggestions([]);
+      return;
     }
-    return qs.slice(0, 4);
-  }, [activeDocuments, scopeDocIds]);
+    let cancelled = false;
+    setLoadingSuggestions(true);
+    api
+      .getDynamicSuggestions(scopeDocIds, [])
+      .then((res) => {
+        if (!cancelled) setDynamicSuggestions(res.suggestions);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSuggestions(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDocSignature, scopeSignature]);
 
   const handleUploadFiles = useCallback(
     async (files: FileList | File[], targetDocumentId?: string) => {
@@ -291,6 +335,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
       setConversations((prev) => [res.conversation, ...prev]);
       setActiveConvId(res.conversation.id);
       setMessages([]);
+      setFollowUps([]);
       setInspector(null);
     } catch {
       toast.error('Could not start a new chat.');
@@ -339,6 +384,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
     };
 
     setMessages((prev) => [...prev, optimisticUserMsg]);
+    setFollowUps([]);
     setInput('');
     setSending(true);
     setStreamingContent('');
@@ -360,6 +406,12 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
             setMessages((prev) => [...prev, event.message]);
             setStreamingContent('');
             refreshConversations();
+            if (event.message.confidence !== 'abstained' && targetConvId) {
+              api
+                .getFollowUps(targetConvId)
+                .then((res) => setFollowUps(res.followUps))
+                .catch(() => {});
+            }
           } else if (event.type === 'error') {
             toast.error(event.error);
           }
@@ -680,6 +732,7 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
                   onClick={() => {
                     setActiveConvId(conv.id);
                     setScopeDocIds(conv.scopeDocumentIds);
+                    setFollowUps([]);
                   }}
                   className={cn(
                     'group flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer transition-all',
@@ -792,30 +845,69 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
                   exact page and table it came from.
                 </p>
 
-                {starterQuestions.length > 0 ? (
-                  <div className="mt-8 grid sm:grid-cols-2 gap-3 text-left">
-                    {starterQuestions.map((item, idx) => (
-                      <motion.button
-                        key={idx}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.08 * idx, duration: 0.35 }}
-                        whileHover={{ y: -2 }}
+                {activeDocuments.length > 0 ? (
+                  <div className="mt-8 space-y-3">
+                    <div className="flex items-center justify-end">
+                      <button
                         type="button"
-                        onClick={() => handleSendMessage(item.question)}
-                        className="group p-4 rounded-2xl bg-white/90 backdrop-blur border border-slate-200/90 hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between gap-2"
+                        disabled={loadingSuggestions}
+                        onClick={() =>
+                          fetchDynamicSuggestions(dynamicSuggestions.map((s) => s.question))
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 hover:text-indigo-600 hover:bg-indigo-50/70 disabled:opacity-50 transition"
+                        title="Generate fresh question ideas"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-medium text-indigo-600 truncate">
-                            {item.docName}
-                          </span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-indigo-600 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0" />
-                        </div>
-                        <span className="text-sm text-slate-800 font-medium leading-snug">
-                          {item.question}
-                        </span>
-                      </motion.button>
-                    ))}
+                        <RefreshCw
+                          className={cn('w-3.5 h-3.5', loadingSuggestions && 'animate-spin text-indigo-600')}
+                        />
+                        <span>New ideas</span>
+                      </button>
+                    </div>
+
+                    {loadingSuggestions && dynamicSuggestions.length === 0 ? (
+                      <div className="grid sm:grid-cols-2 gap-3 text-left">
+                        {[0, 1, 2, 3].map((idx) => (
+                          <div
+                            key={idx}
+                            className="p-4 rounded-2xl bg-white/80 border border-slate-200/80 space-y-2.5"
+                          >
+                            <div className="h-2.5 w-28 rounded-full bg-gradient-to-r from-slate-200/70 via-indigo-200/80 to-slate-200/70 bg-[length:220%_100%] animate-shimmer" />
+                            <div className="h-3.5 w-full rounded-full bg-gradient-to-r from-slate-200/70 via-indigo-200/70 to-slate-200/70 bg-[length:220%_100%] animate-shimmer" />
+                            <div className="h-3.5 w-3/4 rounded-full bg-gradient-to-r from-slate-200/70 via-indigo-200/70 to-slate-200/70 bg-[length:220%_100%] animate-shimmer" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          'grid sm:grid-cols-2 gap-3 text-left transition-opacity duration-300',
+                          loadingSuggestions && 'opacity-50 pointer-events-none',
+                        )}
+                      >
+                        {dynamicSuggestions.map((item, idx) => (
+                          <motion.button
+                            key={`${item.question}-${idx}`}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.06 * idx, duration: 0.3 }}
+                            whileHover={{ y: -2 }}
+                            type="button"
+                            onClick={() => handleSendMessage(item.question)}
+                            className="group p-4 rounded-2xl bg-white/90 backdrop-blur border border-slate-200/90 hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between gap-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-medium text-indigo-600 truncate">
+                                {item.documentName || 'Across your files'}
+                              </span>
+                              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-indigo-600 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0" />
+                            </div>
+                            <span className="text-sm text-slate-800 font-medium leading-snug">
+                              {item.question}
+                            </span>
+                          </motion.button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-8 inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-xs text-slate-500 shadow-sm">
@@ -866,6 +958,35 @@ export function Workspace({ user, onLogout }: WorkspaceProps) {
                       </div>
                     </div>
                   )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Dynamic Contextual Follow-Up Suggestions */}
+            <AnimatePresence>
+              {!sending && messages.length > 0 && followUps.length > 0 && (
+                <motion.div
+                  key="followups"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="flex flex-wrap items-center gap-2 pt-1"
+                >
+                  {followUps.map((q, idx) => (
+                    <motion.button
+                      key={idx}
+                      whileHover={{ y: -1, scale: 1.01 }}
+                      whileTap={{ scale: 0.98 }}
+                      type="button"
+                      onClick={() => handleSendMessage(q)}
+                      className="group inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white border border-slate-200/90 hover:border-indigo-300 hover:bg-indigo-50/50 text-xs font-medium text-slate-700 hover:text-indigo-900 shadow-sm transition-all"
+                    >
+                      <Sparkles className="w-3 h-3 text-indigo-500 shrink-0" />
+                      <span>{q}</span>
+                      <ArrowUpRight className="w-3 h-3 text-slate-400 group-hover:text-indigo-600 shrink-0" />
+                    </motion.button>
+                  ))}
                 </motion.div>
               )}
             </AnimatePresence>
