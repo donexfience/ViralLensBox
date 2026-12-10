@@ -46,7 +46,7 @@ export function createDocumentsRouter(
       res.write(': keepalive\n\n');
     }, 20000);
 
-    req.on('close', () => {
+    res.on('close', () => {
       clearInterval(heartbeat);
       documentService.events.off(`user:${userId}`, listener);
     });

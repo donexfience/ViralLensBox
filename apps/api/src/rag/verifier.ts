@@ -11,11 +11,13 @@ export interface VerificationResult {
 
 const ABSTENTION_PATTERNS = [
   /cannot find (enough|sufficient) (information|evidence)/i,
-  /do not have enough (information|evidence)/i,
-  /not (mentioned|stated|found|contained|covered) in (your|the) (active )?documents/i,
+  /do not (have enough|contain) (that |enough |sufficient )?(information|evidence)/i,
+  /not (mentioned|stated|found|contained|covered) in (your|the) (active )?(documents?|excerpts?)/i,
+  /not in the (active )?(documents?|document excerpts?|provided excerpts?)/i,
   /insufficient evidence in your (active )?documents/i,
   /i couldn't find (any |sufficient )?information/i,
   /no relevant information (was )?found/i,
+  /(documents?|excerpts?) do not (cover|contain|mention|provide|include)/i,
 ];
 
 /**
@@ -83,7 +85,9 @@ export function verifyGeneratedAnswer(
   // Clean up double spaces left if invalid citations were removed
   content = content.replace(/ {2,}/g, ' ').replace(/\s+\./g, '.');
 
-  const isAbstention = ABSTENTION_PATTERNS.some((p) => p.test(content));
+  const matchesAbstentionPhrase = ABSTENTION_PATTERNS.some((p) => p.test(content));
+  // If the model emitted valid inline citations alongside a substantive answer, treat as grounded rather than a full abstention
+  const isAbstention = matchesAbstentionPhrase && validIndices.size === 0;
 
   // Deterministic Numeric/Entity Faithfulness Audit per cited sentence
   const faithfulnessWarnings: FaithfulnessWarning[] = [];

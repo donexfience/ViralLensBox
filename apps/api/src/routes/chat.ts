@@ -107,8 +107,10 @@ export function createChatRouter(
     }
 
     // Streaming SSE response
+    // IMPORTANT: Listen to res.on('close'), NOT req.on('close'), because on POST requests
+    // Node.js emits req 'close' as soon as the request body finishes reading!
     const abortController = new AbortController();
-    req.on('close', () => {
+    res.on('close', () => {
       if (!res.writableEnded) {
         abortController.abort();
       }

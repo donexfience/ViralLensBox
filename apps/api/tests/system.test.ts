@@ -197,17 +197,25 @@ describe('ViralLens End-to-End Security, Versioning, Table PDF & RAG Tests', () 
     const combinedText = chunkRows.map((c) => c.content).join('\n');
     expect(combinedText).not.toContain('Copyright 2026 Acme Corp');
 
-    // Ask question targeting the table
+    // Ask question targeting the table via SSE streaming endpoint (?stream=1)
     const conv = await agent.post('/api/conversations').send({});
-    const chat = await agent
-      .post(`/api/conversations/${conv.body.conversation.id}/messages`)
+    const sseChat = await agent
+      .post(`/api/conversations/${conv.body.conversation.id}/messages?stream=1`)
+      .set('Accept', 'text/event-stream')
       .send({ content: 'What is the Monthly Fee and SLA Uptime for the Enterprise tier?' });
 
-    expect(chat.status).toBe(201);
-    expect(chat.body.message.content).toContain('$4,500');
-    expect(chat.body.message.content).toContain('99.99%');
-    expect(chat.body.message.citations.length).toBeGreaterThanOrEqual(1);
-    expect(chat.body.message.citations[0].isTable).toBe(true);
+    expect(sseChat.status).toBe(200);
+    const sseEvents = sseChat.text
+      .split('\n\n')
+      .filter((f) => f.includes('data:'))
+      .map((f) => JSON.parse(f.replace(/^data:\s*/, '').trim()));
+    const doneEvent = sseEvents.find((e) => e.type === 'done');
+    expect(doneEvent).toBeDefined();
+    expect(sseEvents.filter((e) => e.type === 'token').length).toBeGreaterThan(0);
+    expect(doneEvent.message.content).toContain('$4,500');
+    expect(doneEvent.message.content).toContain('99.99%');
+    expect(doneEvent.message.citations.length).toBeGreaterThanOrEqual(1);
+    expect(doneEvent.message.citations[0].isTable).toBe(true);
   });
 
   it('atomically supersedes v1 when v2 is uploaded, purges v1 index, computes diff, and flags stale citations', async () => {
