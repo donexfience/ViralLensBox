@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { UserDTO } from '@virallens/shared';
 import { api } from '@/lib/api';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { Workspace } from '@/components/workspace/Workspace';
+import { ThinkingAura } from '@/components/motion/LivingMotion';
 
 export default function HomePage() {
   const [user, setUser] = useState<UserDTO | null>(null);
@@ -21,16 +22,37 @@ export default function HomePage() {
 
   if (checking) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-50 text-slate-500 gap-2 text-sm">
-        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-        <span>Loading private workspace...</span>
+      <div className="h-screen flex items-center justify-center bg-[#F7F8FC]">
+        <ThinkingAura compact />
       </div>
     );
   }
 
-  if (!user) {
-    return <AuthScreen onAuthenticated={setUser} />;
-  }
-
-  return <Workspace user={user} onLogout={() => setUser(null)} />;
+  return (
+    <AnimatePresence mode="wait">
+      {!user ? (
+        <motion.div
+          key="auth"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          className="h-screen"
+        >
+          <AuthScreen onAuthenticated={setUser} />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="workspace"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          className="h-screen"
+        >
+          <Workspace user={user} onLogout={() => setUser(null)} />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 }

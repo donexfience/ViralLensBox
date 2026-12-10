@@ -3,7 +3,10 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import { motion } from 'framer-motion';
 import type { CitationDTO } from '@virallens/shared';
+import { cn } from '@/lib/cn';
 
 interface MarkdownWithCitationsProps {
   content: string;
@@ -39,17 +42,17 @@ export function MarkdownWithCitations({
           return (
             <span
               key={idx}
-              className="inline-flex items-center px-1 py-0.5 mx-0.5 text-[10px] font-mono rounded bg-slate-100 text-slate-500"
+              className="inline-flex items-center px-1.5 py-0.5 mx-0.5 text-[11px] font-semibold rounded-md bg-slate-100 text-slate-500"
             >
-              [{num}]
+              {num}
             </span>
           );
         }
 
         const isSelected = activeCitationId === cit.id;
         let colorClasses = isSelected
-          ? 'bg-indigo-600 text-white ring-2 ring-indigo-300'
-          : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200';
+          ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-300'
+          : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white border border-indigo-200/80';
 
         if (cit.sourceDeleted) {
           colorClasses =
@@ -57,25 +60,43 @@ export function MarkdownWithCitations({
         } else if (cit.isSuperseded) {
           colorClasses = isSelected
             ? 'bg-amber-600 text-white ring-2 ring-amber-300'
-            : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300';
+            : 'bg-amber-50 text-amber-800 hover:bg-amber-500 hover:text-white border border-amber-300';
         }
 
         return (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => onSelectCitation?.(cit)}
-            title={
-              cit.sourceDeleted
-                ? `${cit.documentName} — Source deleted`
-                : cit.isSuperseded
-                  ? `${cit.documentName} v${cit.versionNumber} (Superseded by v${cit.currentVersionNumber}) · Page ${cit.pageStart}`
-                  : `${cit.documentName} v${cit.versionNumber} · Page ${cit.pageStart}`
-            }
-            className={`inline-flex items-center align-baseline px-1.5 py-0.5 mx-0.5 text-[11px] font-mono font-semibold rounded transition cursor-pointer ${colorClasses}`}
-          >
-            {num}
-          </button>
+          <Tooltip.Root key={idx}>
+            <Tooltip.Trigger asChild>
+              <motion.button
+                whileHover={{ scale: 1.12 }}
+                whileTap={{ scale: 0.94 }}
+                type="button"
+                onClick={() => onSelectCitation?.(cit)}
+                className={cn(
+                  'inline-flex items-center justify-center align-baseline min-w-[20px] h-[20px] px-1.5 mx-0.5 text-[11px] font-semibold rounded-md transition-colors cursor-pointer',
+                  colorClasses,
+                )}
+              >
+                {num}
+              </motion.button>
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Content
+                sideOffset={6}
+                className="z-50 max-w-xs rounded-xl bg-slate-900 text-white px-3 py-2 text-xs shadow-xl border border-white/10"
+              >
+                <p className="font-semibold truncate">{cit.documentName}</p>
+                <p className="text-[11px] text-slate-300 mt-0.5">
+                  {cit.sourceDeleted
+                    ? 'This file was deleted'
+                    : cit.isSuperseded
+                      ? `Older version (v${cit.versionNumber}) · Page ${cit.pageStart}`
+                      : `Version ${cit.versionNumber} · Page ${cit.pageStart}${cit.isTable ? ' · Table' : ''}`}
+                </p>
+                <p className="text-[10px] text-indigo-300 mt-1">Click to view source passage</p>
+                <Tooltip.Arrow className="fill-slate-900" />
+              </Tooltip.Content>
+            </Tooltip.Portal>
+          </Tooltip.Root>
         );
       });
     });
@@ -92,14 +113,13 @@ export function MarkdownWithCitations({
           th: ({ children }) => <th>{renderWithInlineCitations(children)}</th>,
           blockquote: ({ children }) => <blockquote>{renderWithInlineCitations(children)}</blockquote>,
           table: ({ children }) => (
-            <div className="overflow-x-auto my-2 rounded-lg border border-slate-200">
+            <div className="overflow-x-auto my-3 rounded-xl border border-slate-200/90 shadow-sm">
               <table className="my-0 border-0">{children}</table>
             </div>
           ),
-          // Block external images from untrusted document output (exfiltration defense)
           img: ({ alt }) => (
-            <span className="inline-block text-xs font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-              [External image blocked{alt ? `: ${alt}` : ''}]
+            <span className="inline-block text-xs px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+              External image hidden for privacy{alt ? ` (${alt})` : ''}
             </span>
           ),
           a: ({ href, children }) => {
@@ -110,7 +130,7 @@ export function MarkdownWithCitations({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="text-indigo-600 underline hover:text-indigo-800"
+                className="text-indigo-600 underline decoration-indigo-300 hover:decoration-indigo-600 transition"
               >
                 {children}
               </a>

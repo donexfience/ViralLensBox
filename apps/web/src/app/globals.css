@@ -5,35 +5,60 @@
 @layer base {
   html,
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-[#F7F8FC] text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900;
   }
 }
 
-/* Clean prose & table styling for RAG answers and Source Inspector */
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2.2s linear infinite;
+}
+
+/* Crisp modern Markdown & Table styling */
 .vl-markdown {
-  @apply text-sm leading-relaxed text-slate-800 space-y-2.5;
+  @apply text-[15px] leading-7 text-slate-800 space-y-3;
 }
 
 .vl-markdown h1,
 .vl-markdown h2,
 .vl-markdown h3 {
-  @apply font-semibold text-slate-900 mt-3 mb-1;
+  @apply font-display font-semibold text-slate-950 mt-4 mb-1.5 tracking-tight;
+}
+
+.vl-markdown h1 {
+  @apply text-lg;
+}
+
+.vl-markdown h2 {
+  @apply text-base;
 }
 
 .vl-markdown ul {
-  @apply list-disc pl-5 space-y-1;
+  @apply list-disc pl-5 space-y-1.5;
 }
 
 .vl-markdown ol {
-  @apply list-decimal pl-5 space-y-1;
+  @apply list-decimal pl-5 space-y-1.5;
+}
+
+.vl-markdown strong {
+  @apply font-semibold text-slate-950;
 }
 
 .vl-markdown code {
-  @apply font-mono text-xs bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded;
+  @apply font-mono text-[13px] bg-slate-100 text-indigo-700 px-1.5 py-0.5 rounded-md;
 }
 
 .vl-markdown pre {
-  @apply bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-xs font-mono;
+  @apply bg-slate-950 text-slate-100 p-4 rounded-xl overflow-x-auto text-xs font-mono shadow-inner;
 }
 
 .vl-markdown pre code {
@@ -41,15 +66,19 @@
 }
 
 .vl-markdown table {
-  @apply w-full border-collapse text-xs my-2 bg-white rounded-lg overflow-hidden border border-slate-200;
+  @apply w-full border-collapse text-[13px] bg-white;
 }
 
 .vl-markdown th {
-  @apply bg-slate-100 text-left font-semibold text-slate-700 px-3 py-2 border-b border-slate-200 whitespace-nowrap;
+  @apply bg-slate-50/90 text-left font-semibold text-slate-700 px-3.5 py-2.5 border-b border-slate-200 whitespace-nowrap;
 }
 
 .vl-markdown td {
-  @apply px-3 py-2 border-b border-slate-100 text-slate-700 align-top;
+  @apply px-3.5 py-2.5 border-b border-slate-100 text-slate-700 align-top;
+}
+
+.vl-markdown tr:hover td {
+  @apply bg-indigo-50/25 transition-colors;
 }
 
 .vl-markdown tr:last-child td {
@@ -57,10 +86,10 @@
 }
 
 .vl-markdown blockquote {
-  @apply border-l-2 border-indigo-300 pl-3 text-slate-600 italic;
+  @apply border-l-[3px] border-indigo-400 pl-4 text-slate-600 italic bg-indigo-50/30 py-1.5 rounded-r-lg;
 }
 
-/* Subtle scrollbars */
+/* Refined thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -69,9 +98,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(100, 116, 139, 0.55);
 }

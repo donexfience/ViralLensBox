@@ -1,10 +1,18 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { Toaster } from 'sonner';
+import { Providers } from '@/components/Providers';
 import './globals.css';
 
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+  display: 'swap',
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-jakarta',
   display: 'swap',
 });
 
@@ -15,15 +23,25 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'ViralLens Docs — Grounded Document Intelligence',
+  title: 'ViralLens — Ask Your Documents Anything',
   description:
-    'Private, version-aware, citation-verified RAG workspace for contracts, policies, manuals, and table-heavy PDFs.',
+    'Upload contracts, manuals, and PDFs. Get clear answers backed by exact pages, with full privacy.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans h-screen overflow-hidden">{children}</body>
+    <html lang="en" className={`${inter.variable} ${jakarta.variable} ${jetbrainsMono.variable}`}>
+      <body className="font-sans h-screen overflow-hidden">
+        <Providers>{children}</Providers>
+        <Toaster
+          position="bottom-right"
+          richColors
+          closeButton
+          toastOptions={{
+            className: 'font-sans rounded-xl shadow-lg',
+          }}
+        />
+      </body>
     </html>
   );
 }
