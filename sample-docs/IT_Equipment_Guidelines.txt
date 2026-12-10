@@ -1,0 +1,10 @@
+IT Onboarding & Equipment Guidelines (Updated Q3 2026)
+
+Laptop Refresh Cycle:
+Engineering laptops (MacBook Pro or ThinkPad) are refreshed every 36 months.
+
+Home Office Equipment Stipend:
+Per the IT Operations budget memo, remote engineering hires receive a $1,500 home office equipment stipend (including approved external displays and docking stations).
+
+Security Requirements:
+Full-disk encryption (FileVault / BitLocker) and hardware YubiKey MFA are mandatory on all company-managed devices.
