@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
+
+/* Clean prose & table styling for RAG answers and Source Inspector */
+.vl-markdown {
+  @apply text-sm leading-relaxed text-slate-800 space-y-2.5;
+}
+
+.vl-markdown h1,
+.vl-markdown h2,
+.vl-markdown h3 {
+  @apply font-semibold text-slate-900 mt-3 mb-1;
+}
+
+.vl-markdown ul {
+  @apply list-disc pl-5 space-y-1;
+}
+
+.vl-markdown ol {
+  @apply list-decimal pl-5 space-y-1;
+}
+
+.vl-markdown code {
+  @apply font-mono text-xs bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded;
+}
+
+.vl-markdown pre {
+  @apply bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-xs font-mono;
+}
+
+.vl-markdown pre code {
+  @apply bg-transparent text-inherit p-0;
+}
+
+.vl-markdown table {
+  @apply w-full border-collapse text-xs my-2 bg-white rounded-lg overflow-hidden border border-slate-200;
+}
+
+.vl-markdown th {
+  @apply bg-slate-100 text-left font-semibold text-slate-700 px-3 py-2 border-b border-slate-200 whitespace-nowrap;
+}
+
+.vl-markdown td {
+  @apply px-3 py-2 border-b border-slate-100 text-slate-700 align-top;
+}
+
+.vl-markdown tr:last-child td {
+  @apply border-b-0;
+}
+
+.vl-markdown blockquote {
+  @apply border-l-2 border-indigo-300 pl-3 text-slate-600 italic;
+}
+
+/* Subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
